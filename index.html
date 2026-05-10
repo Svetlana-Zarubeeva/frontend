@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Компании рядом</title>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+    <header class="header">
+        <div class="container">
+            <h1>Компании IT-сферы рядом с вами</h1>
+            <div class="controls">
+                <button id="refreshLocation" class="btn btn-primary">Обновить местоположение</button>
+                <select id="cityFilter" class="form-control">
+                    <option value="">Все города</option>
+                </select>
+                <select id="statusFilter" class="form-control">
+                    <option value="">Все статусы</option>
+                </select>
+            </div>
+        </div>
+    </header>
+
+    <main class="main">
+        <div class="container">
+            <div id="loading" class="loading hidden">
+                <p>Определяем ваше местоположение...</p>
+            </div>
+            
+            <div id="error" class="error hidden"></div>
+            
+            <div id="companies" class="companies"></div>
+            
+            <div id="noResults" class="no-results hidden">
+                <p>Компаний не найдено.</p>
+            </div>
+        </div>
+    </main>
+
+    <script src="js/main.js"></script>
+</body>
+</html>
