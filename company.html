@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Информация о компании</title>
+    
+    <!-- Шрифты Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    
+    <!-- Иконки FontAwesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <!-- Стили -->
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+    <!-- Canvas для сезонных эффектов -->
+    <canvas id="seasonalCanvas" class="seasonal-canvas"></canvas>
+    
+    <!-- Шапка сайта -->
+    <header class="header">
+        <div class="container">
+            <h1 id="company-title">📋 Информация о компании</h1>
+            
+            <!-- Кнопка "Назад" -->
+            <a href="index.html" class="btn btn-primary">
+                <i class="fas fa-arrow-left"></i>
+                Назад к списку
+            </a>
+        </div>
+    </header>
+
+    <!-- Основной контент -->
+    <main class="main">
+        <div class="container">
+            <!-- Индикатор загрузки -->
+            <div id="loading" class="loading hidden">
+                <div class="loading-spinner"></div>
+                <p>🔄 Загрузка информации о компании...</p>
+            </div>
+            
+            <!-- Сообщение об ошибке -->
+            <div id="error" class="error hidden"></div>
+            
+            <!-- Детали компании -->
+            <div id="company-details" class="company-details hidden">
+                <!-- Заполняется через JavaScript -->
+            </div>
+        </div>
+    </main>
+
+    <!-- JavaScript - ВАЖНО: seasonal-effects.js ПЕРЕД company.js -->
+    <script src="js/seasonal-effects.js"></script>
+    <script src="js/company.js"></script>
+</body>
+</html>

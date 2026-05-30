@@ -1,3 +1,8 @@
+document.addEventListener('DOMContentLoaded', () => {
+    console.log("=== APP STARTED - SERVER SIDE FILTERING ===");
+    window.app = new CompanyApp();
+});
+
 class CompanyApp {
     constructor() {
         this.apiBaseUrl = 'http://localhost:8000';
@@ -7,219 +12,225 @@ class CompanyApp {
         this.noResultsElement = document.getElementById('noResults');
         this.refreshButton = document.getElementById('refreshLocation');
         this.cityFilter = document.getElementById('cityFilter');
+        this.districtFilter = document.getElementById('districtFilter');
         this.statusFilter = document.getElementById('statusFilter');
+        this.searchInput = document.getElementById('searchInput');
         
         this.currentLat = null;
         this.currentLng = null;
+        this.companiesData = [];
+        this.isDataLoaded = false;
+        this.isLoading = false;
+        this.searchTimeout = null;
         
         this.init();
     }
     
     init() {
-        // Добавляем обработчики событий
-        this.refreshButton.addEventListener('click', () => this.getLocation());
-        this.cityFilter.addEventListener('change', () => this.loadCompanies());
-        this.statusFilter.addEventListener('change', () => this.loadCompanies());
+        if (this.refreshButton) this.refreshButton.addEventListener('click', () => this.getLocation());
+        if (this.cityFilter) this.cityFilter.addEventListener('change', () => this.loadCompanies()); // Изменено: перезагружаем данные с сервера
+        if (this.districtFilter) this.districtFilter.addEventListener('change', () => this.loadCompanies()); // Изменено
+        if (this.statusFilter) this.statusFilter.addEventListener('change', () => this.loadCompanies()); // Изменено
         
-        // Загружаем список городов и статусов
+        if (this.searchInput) {
+            this.searchInput.addEventListener('input', () => {
+                clearTimeout(this.searchTimeout);
+                this.searchTimeout = setTimeout(() => this.loadCompanies(), 300);
+            });
+        }
+        
         this.loadCities();
+        this.loadDistricts();
         this.loadStatuses();
-        
-        // Получаем геолокацию при загрузке страницы
         this.getLocation();
     }
     
     getLocation() {
         if (!navigator.geolocation) {
-            this.showError('Ваш браузер не поддерживает геолокацию.');
+            this.showError('Геолокация не поддерживается.');
             return;
         }
-        
         this.showLoading();
         this.hideError();
         this.hideNoResults();
         
         navigator.geolocation.getCurrentPosition(
-            (position) => {
-                this.currentLat = position.coords.latitude;
-                this.currentLng = position.coords.longitude;
+            (pos) => {
+                this.currentLat = pos.coords.latitude;
+                this.currentLng = pos.coords.longitude;
                 this.loadCompanies();
             },
-            (error) => {
-                let errorMessage = 'Не удалось определить ваше местоположение.';
-                switch(error.code) {
-                    case error.PERMISSION_DENIED:
-                        errorMessage = 'Доступ к геолокации запрещен. Разрешите доступ в настройках браузера.';
-                        break;
-                    case error.POSITION_UNAVAILABLE:
-                        errorMessage = 'Информация о местоположении недоступна.';
-                        break;
-                    case error.TIMEOUT:
-                        errorMessage = 'Превышено время ожидания ответа.';
-                        break;
-                }
-                this.showError(errorMessage);
-            },
-            { 
-                enableHighAccuracy: true, 
-                timeout: 10000, 
-                maximumAge: 0 
+            (err) => {
+                this.showError('Ошибка геолокации: ' + err.message);
+                this.hideLoading();
             }
         );
     }
     
     async loadCompanies() {
-        if (!this.currentLat || !this.currentLng) {
-            return;
-        }
+        if (!this.currentLat || !this.currentLng) return;
+        if (this.isLoading) return;
+        
+        this.isLoading = true;
         
         try {
             this.showLoading();
             this.hideError();
             this.hideNoResults();
             
-            // Собираем параметры запроса
+            // Получаем текущие значения фильтров
+            const city = this.cityFilter?.value || '';
+            const district = this.districtFilter?.value || '';
+            const status = this.statusFilter?.value || '';
+            const search = this.searchInput?.value.trim() || '';
+
+            // Формируем URL с параметрами для серверной фильтрации
             const params = new URLSearchParams({
                 lat: this.currentLat,
                 lng: this.currentLng,
-                limit: 50
+                limit: 500, // Большой лимит, так как фильтр сузит выборку
+                t: Date.now()
             });
-            
-            // Добавляем фильтры, если они выбраны
-            if (this.cityFilter.value) {
-                params.append('city', this.cityFilter.value);
-            }
-            
-            if (this.statusFilter.value) {
-                params.append('status', this.statusFilter.value);
-            }
+
+            if (city) params.append('city', city);
+            if (district) params.append('district', district);
+            if (status) params.append('status', status);
+            if (search) params.append('search', search);
             
             const url = `${this.apiBaseUrl}/companies?${params.toString()}`;
-            const response = await fetch(url);
+            console.log("Fetching with filters:", url);
             
-            if (!response.ok) {
-                throw new Error(`HTTP error! status: ${response.status}`);
-            }
+            const response = await fetch(url);
+            if (!response.ok) throw new Error(`HTTP ${response.status}`);
             
             const data = await response.json();
             
-            if (data.success && data.data && data.data.length > 0) {
-                this.renderCompanies(data.data);
-                this.hideLoading();
+            if (data.success && Array.isArray(data.data)) {
+                this.companiesData = data.data;
+                this.isDataLoaded = true;
+                
+                // Отладка
+                console.log(`Received ${this.companiesData.length} companies from server.`);
+                if (this.companiesData.length > 0) {
+                     console.log("First company city:", this.companiesData[0].address?.city);
+                }
+
+                // Рендерим сразу, так как сервер уже отфильтровал
+                this.renderCompanies(this.companiesData);
             } else {
-                this.hideLoading();
                 this.showNoResults();
             }
-            
-        } catch (error) {
-            console.error('Error loading companies:', error);
+        } catch (e) {
+            console.error(e);
+            this.showError('Ошибка загрузки: ' + e.message);
+        } finally {
+            this.isLoading = false;
             this.hideLoading();
-            this.showError(`Ошибка при загрузке данных: ${error.message}`);
         }
     }
     
-    async loadCities() {
+    norm(s) {
+        if (!s) return '';
+        return String(s).replace(/\s+/g, ' ').trim().toLowerCase();
+    }
+
+    async loadDropdown(url, element) {
+        if (!element) return;
         try {
-            const response = await fetch(`${this.apiBaseUrl}/cities`);
-            const data = await response.json();
+            const res = await fetch(`${this.apiBaseUrl}${url}?t=${Date.now()}`);
+            const data = await res.json();
             
-            if (data.success && data.data) {
-                this.cityFilter.innerHTML = '<option value="">Все города</option>';
-                data.data.forEach(city => {
-                    const option = document.createElement('option');
-                    option.value = city;
-                    option.textContent = city;
-                    this.cityFilter.appendChild(option);
+            if (data?.success && Array.isArray(data.data)) {
+                const defaultOpt = element.options[0];
+                element.innerHTML = '';
+                element.appendChild(defaultOpt);
+                
+                const seen = new Set();
+                
+                data.data.forEach(item => {
+                    let val, text;
+                    
+                    if (item.id !== undefined && item.name !== undefined) {
+                        val = item.id;
+                        text = item.name;
+                    } else if (typeof item === 'string') {
+                        val = item;
+                        text = item;
+                    } else {
+                        val = item.city || item.district || item.status || item.name || item.id;
+                        text = item.city || item.district || item.status || item.name || item.id;
+                    }
+                    
+                    if (val) {
+                        const cleanVal = this.norm(val);
+                        if (!seen.has(cleanVal)) {
+                            seen.add(cleanVal);
+                            const opt = document.createElement('option');
+                            opt.value = cleanVal; 
+                            opt.textContent = String(text).replace(/\s+/g, ' ').trim();
+                            element.appendChild(opt);
+                        }
+                    }
                 });
             }
-        } catch (error) {
-            console.error('Error loading cities:', error);
+        } catch (e) {
+            console.error(`Error loading ${url}`, e);
+        }
+    }
+
+    async loadCities() { await this.loadDropdown('/cities', this.cityFilter); }
+    async loadDistricts() { await this.loadDropdown('/districts', this.districtFilter); }
+    async loadStatuses() { await this.loadDropdown('/statuses', this.statusFilter); }
+
+    // Фильтрация на клиенте теперь нужна только для поиска по тексту, если он не передан на сервер
+    // Но так как мы передаем search на сервер, этот метод можно упростить или оставить для мгновенной реакции
+    filterCompanies() {
+        // В данном случае мы полагаемся на loadCompanies, который вызывается при изменении фильтров
+        // Этот метод оставлен для совместимости, но основная логика переехала в loadCompanies
+        if (this.isDataLoaded) {
+             this.renderCompanies(this.companiesData);
         }
     }
     
-    async loadStatuses() {
-        try {
-            const response = await fetch(`${this.apiBaseUrl}/statuses`);
-            const data = await response.json();
-            
-            if (data.success && data.data) {
-                this.statusFilter.innerHTML = '<option value="">Все статусы</option>';
-                data.data.forEach(status => {
-                    const option = document.createElement('option');
-                    option.value = status;
-                    option.textContent = status;
-                    this.statusFilter.appendChild(option);
-                });
-            }
-        } catch (error) {
-            console.error('Error loading statuses:', error);
-        }
-    }
-    
-    renderCompanies(companies) {
+    renderCompanies(list) {
+        if (!this.companiesContainer) return;
         this.companiesContainer.innerHTML = '';
         
-        companies.forEach(company => {
-            const companyCard = document.createElement('div');
-            companyCard.className = 'company-card';
+        if (list.length === 0) {
+            this.showNoResults();
+            return;
+        }
+        this.hideNoResults();
+        
+        list.forEach(c => {
+            const div = document.createElement('div');
+            div.className = 'company-card';
+            div.onclick = () => window.location.href = `company.html?inn=${c.inn}`;
             
-            // Форматируем дату регистрации
-            const registrationDate = company.registration_date 
-                ? new Date(company.registration_date).toLocaleDateString('ru-RU')
-                : 'Не указана';
+            const isAct = this.norm(c.status) === 'действует';
+            const colorClass = isAct ? 'status-active' : 'status-liquidated';
             
-            companyCard.innerHTML = `
-                <h3 class="company-name">${this.escapeHtml(company.short_name)}</h3>
-                <div class="company-inn">ИНН: ${this.escapeHtml(company.inn)}</div>
-                <div class="company-address">
-                    <strong>Адрес:</strong><br>
-                    ${this.escapeHtml(company.address.address_full || 'Адрес не указан')}
-                </div>
+            div.innerHTML = `
+                <h3 class="company-name">${this.esc(c.short_name || c.full_name)}</h3>
+                <div class="company-inn">ИНН: ${this.esc(c.inn)}</div>
+                <div class="company-address">${this.esc(c.address?.address_full || 'Нет адреса')}</div>
                 <div class="company-info">
-                    <div><strong>Статус:</strong> ${this.escapeHtml(company.status)}</div>
-                    <div><strong>Дата регистрации:</strong> ${registrationDate}</div>
-                    ${company.distance_km ? `<div class="company-distance">Расстояние: ${company.distance_km} км</div>` : ''}
+                    <div><strong>Статус:</strong> <span class="company-status ${colorClass}">${this.esc(c.status)}</span></div>
+                    <div><strong>Дата рег.:</strong> ${c.registration_date ? new Date(c.registration_date).toLocaleDateString() : '-'}</div>
+                    ${c.distance_km ? `<div class="company-distance">📏 ${c.distance_km} км</div>` : ''}
                 </div>
             `;
-            
-            this.companiesContainer.appendChild(companyCard);
+            this.companiesContainer.appendChild(div);
         });
+        
+        this.hideLoading();
     }
     
-    showLoading() {
-        this.loadingElement.classList.remove('hidden');
-    }
-    
-    hideLoading() {
-        this.loadingElement.classList.add('hidden');
-    }
-    
-    showError(message) {
-        this.errorElement.textContent = message;
-        this.errorElement.classList.remove('hidden');
-    }
-    
-    hideError() {
-        this.errorElement.classList.add('hidden');
-    }
-    
-    showNoResults() {
-        this.noResultsElement.classList.remove('hidden');
-    }
-    
-    hideNoResults() {
-        this.noResultsElement.classList.add('hidden');
-    }
-    
-    escapeHtml(text) {
-        if (!text) return '';
-        const div = document.createElement('div');
-        div.textContent = text;
-        return div.innerHTML;
-    }
+    esc(t) { return t ? String(t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;') : ''; }
+    showLoading() { this.loadingElement?.classList.remove('hidden'); }
+    hideLoading() { this.loadingElement?.classList.add('hidden'); }
+    showError(m) { if(this.errorElement) { this.errorElement.textContent = m; this.errorElement.classList.remove('hidden'); } }
+    hideError() { this.errorElement?.classList.add('hidden'); }
+    showNoResults() { this.noResultsElement?.classList.remove('hidden'); }
+    hideNoResults() { this.noResultsElement?.classList.add('hidden'); }
 }
-
-// Запускаем приложение после загрузки DOM
-document.addEventListener('DOMContentLoaded', () => {
-    new CompanyApp();
-});

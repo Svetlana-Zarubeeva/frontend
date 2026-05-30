@@ -3,41 +3,91 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Компании рядом</title>
+    <title>Компании IT-сферы рядом</title>
+    
+    <!-- Шрифты Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    
+    <!-- Иконки FontAwesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <!-- Стили -->
     <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
+    <!-- Canvas для сезонных эффектов -->
+    <canvas id="seasonalCanvas" class="seasonal-canvas"></canvas>
+    
+    <!-- Шапка сайта -->
     <header class="header">
         <div class="container">
-            <h1>Компании IT-сферы рядом с вами</h1>
+            <h1>🚀 Компании IT-сферы рядом с вами</h1>
+            
             <div class="controls">
-                <button id="refreshLocation" class="btn btn-primary">Обновить местоположение</button>
+                <!-- Кнопка обновления геолокации -->
+                <button id="refreshLocation" class="btn btn-primary">
+                    <i class="fas fa-location-crosshairs"></i>
+                    Обновить местоположение
+                </button>
+                
+                <!-- Поисковая строка -->
+                <div class="search-container">
+                    <input 
+                        type="text" 
+                        id="searchInput" 
+                        class="search-input" 
+                        placeholder="Поиск по названию компании..."
+                        autocomplete="off"
+                    >
+                </div>
+                
+                <!-- Фильтр по городу -->
                 <select id="cityFilter" class="form-control">
-                    <option value="">Все города</option>
+                    <option value="">🌍 Все города</option>
                 </select>
+                
+                <!-- Фильтр по району -->
+                <select id="districtFilter" class="form-control">
+                    <option value="">📍 Все районы</option>
+                </select>
+                
+                <!-- Фильтр по статусу -->
                 <select id="statusFilter" class="form-control">
-                    <option value="">Все статусы</option>
+                    <option value="">📊 Все статусы</option>
                 </select>
             </div>
         </div>
     </header>
 
+    <!-- Основной контент -->
     <main class="main">
         <div class="container">
+            <!-- Индикатор загрузки -->
             <div id="loading" class="loading hidden">
-                <p>Определяем ваше местоположение...</p>
+                <div class="loading-spinner"></div>
+                <p>🔍 Определяем ваше местоположение и загружаем компании...</p>
             </div>
             
+            <!-- Сообщение об ошибке -->
             <div id="error" class="error hidden"></div>
             
-            <div id="companies" class="companies"></div>
+            <!-- Контейнер для карточек компаний -->
+            <div id="companies" class="companies">
+                <!-- Карточки генерируются через JavaScript -->
+            </div>
             
+            <!-- Сообщение "ничего не найдено" -->
             <div id="noResults" class="no-results hidden">
-                <p>Компаний не найдено.</p>
+                <i class="fas fa-search" style="font-size: 3rem; margin-bottom: 1rem; opacity: 0.5;"></i>
+                <p style="font-size: 1.1rem;">Компании не найдены. Попробуйте изменить параметры поиска.</p>
             </div>
         </div>
     </main>
 
+    <!-- JavaScript - ВАЖНО: seasonal-effects.js ПЕРЕД main.js -->
+    <script src="js/seasonal-effects.js"></script>
     <script src="js/main.js"></script>
 </body>
 </html>
